@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   X,
   Search,
 } from "lucide-react";
+import { supabase } from "../../supabaseClient";
 
 function ManageCakes() {
   const navigate = useNavigate();
@@ -19,6 +20,10 @@ function ManageCakes() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
 
   const emptyForm = {
     name: "",
@@ -40,51 +45,233 @@ function ManageCakes() {
     "Other",
   ];
 
+  // Load cakes from Supabase
+  const fetchCakes = async () => {
+    setLoading(true);
+    setMessage("");
+
+    const { data, error } = await supabase
+      .from("cakes")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Error loading cakes:", error);
+      setMessage("Could not load cakes. Please check your admin login and database permissions.");
+    } else {
+      setCakes(
+        data.map((cake) => ({
+          ...cake,
+          image: cake.image_url || "",
+        }))
+      );
+    }
+
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    fetchCakes();
+  }, []);
+
+  // Select cake photo
   const handleImage = (e) => {
     const file = e.target.files?.[0];
 
-    if (file) {
-      setForm({
-        ...form,
-        image: URL.createObjectURL(file),
-      });
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setMessage("Please select a valid image.");
+      return;
     }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage("Image size must be less than 5 MB.");
+      return;
+    }
+
+    setSelectedImage(file);
+
+    setForm((previous) => ({
+      ...previous,
+      image: URL.createObjectURL(file),
+    }));
   };
 
-  const handleSave = (e) => {
+  // Extract storage file path from public URL
+  const getStoragePath = (imageUrl) => {
+    if (!imageUrl) return null;
+
+    const marker = "/storage/v1/object/public/cake-images/";
+    const index = imageUrl.indexOf(marker);
+
+    if (index === -1) return null;
+
+    return decodeURIComponent(
+      imageUrl.substring(index + marker.length)
+    );
+  };
+
+  // Upload photo to Supabase Storage
+  const uploadImage = async (file) => {
+    const extension = file.name.split(".").pop();
+    const fileName = `${crypto.randomUUID()}.${extension}`;
+    const filePath = `cakes/${fileName}`;
+
+    const { error } = await supabase.storage
+      .from("cake-images")
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (error) throw error;
+
+    const { data } = supabase.storage
+      .from("cake-images")
+      .getPublicUrl(filePath);
+
+    return data.publicUrl;
+  };
+
+  // Save new cake or update existing cake
+  const handleSave = async (e) => {
     e.preventDefault();
 
-    if (editingId) {
-      setCakes((previous) =>
-        previous.map((cake) =>
-          cake.id === editingId
-            ? { ...form, id: editingId }
-            : cake
-        )
-      );
-    } else {
-      setCakes((previous) => [
-        ...previous,
-        { ...form, id: Date.now() },
-      ]);
-    }
+    if (saving) return;
 
-    setForm(emptyForm);
-    setEditingId(null);
-    setShowForm(false);
+    setSaving(true);
+    setMessage("");
+
+    let uploadedImageUrl = form.image;
+
+    try {
+      // Upload a newly selected image
+      if (selectedImage) {
+        uploadedImageUrl = await uploadImage(selectedImage);
+      }
+
+      const cakeData = {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        price: Number(form.price),
+        category: form.category,
+        available: form.available,
+        image_url: uploadedImageUrl || null,
+      };
+
+      if (editingId) {
+        const { error } = await supabase
+          .from("cakes")
+          .update(cakeData)
+          .eq("id", editingId);
+
+        if (error) throw error;
+
+        // Remove previous image after successful update
+        if (selectedImage && form.originalImage) {
+          const oldPath = getStoragePath(form.originalImage);
+
+          if (oldPath) {
+            const { error: deleteError } = await supabase.storage
+              .from("cake-images")
+              .remove([oldPath]);
+
+            if (deleteError) {
+              console.error("Old image cleanup failed:", deleteError);
+            }
+          }
+        }
+
+        setMessage("Cake updated successfully!");
+      } else {
+        const { error } = await supabase
+          .from("cakes")
+          .insert([cakeData]);
+
+        if (error) throw error;
+
+        setMessage("Cake added successfully!");
+      }
+
+      setForm(emptyForm);
+      setSelectedImage(null);
+      setEditingId(null);
+      setShowForm(false);
+
+      await fetchCakes();
+    } catch (error) {
+      console.error("Error saving cake:", error);
+      setMessage(error.message || "Something went wrong while saving the cake.");
+
+      // Clean up newly uploaded image if saving failed
+      if (selectedImage && uploadedImageUrl !== form.image) {
+        const uploadedPath = getStoragePath(uploadedImageUrl);
+
+        if (uploadedPath) {
+          await supabase.storage
+            .from("cake-images")
+            .remove([uploadedPath]);
+        }
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
+  // Edit cake
   const handleEdit = (cake) => {
-    setForm({ ...cake });
+    setForm({
+      name: cake.name,
+      description: cake.description || "",
+      price: cake.price,
+      category: cake.category,
+      available: cake.available,
+      image: cake.image || "",
+      originalImage: cake.image || "",
+    });
+
+    setSelectedImage(null);
     setEditingId(cake.id);
     setShowForm(true);
+    setMessage("");
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this cake?")) {
-      setCakes((previous) =>
-        previous.filter((cake) => cake.id !== id)
-      );
+  // Delete cake and its photo
+  const handleDelete = async (cake) => {
+    if (!window.confirm("Are you sure you want to delete this cake?")) {
+      return;
+    }
+
+    setMessage("");
+
+    try {
+      const { error } = await supabase
+        .from("cakes")
+        .delete()
+        .eq("id", cake.id);
+
+      if (error) throw error;
+
+      if (cake.image) {
+        const imagePath = getStoragePath(cake.image);
+
+        if (imagePath) {
+          const { error: imageError } = await supabase.storage
+            .from("cake-images")
+            .remove([imagePath]);
+
+          if (imageError) {
+            console.error("Image deletion failed:", imageError);
+          }
+        }
+      }
+
+      setMessage("Cake deleted successfully!");
+      await fetchCakes();
+    } catch (error) {
+      console.error("Error deleting cake:", error);
+      setMessage(error.message || "Could not delete cake.");
     }
   };
 
@@ -94,8 +281,17 @@ function ManageCakes() {
 
   const openAddForm = () => {
     setForm(emptyForm);
+    setSelectedImage(null);
     setEditingId(null);
     setShowForm(true);
+    setMessage("");
+  };
+
+  const closeForm = () => {
+    setForm(emptyForm);
+    setSelectedImage(null);
+    setEditingId(null);
+    setShowForm(false);
   };
 
   return (
@@ -136,6 +332,19 @@ function ManageCakes() {
 
       <main className="max-w-7xl mx-auto p-5 md:p-8">
 
+        {/* Success and error messages */}
+        {message && (
+          <div className="mb-6 bg-white border border-orange-200 rounded-xl px-4 py-3 text-sm text-[#8b4b2b]">
+            {message}
+            <button
+              onClick={() => setMessage("")}
+              className="float-right font-bold"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Search and count */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
           <div>
@@ -162,13 +371,14 @@ function ManageCakes() {
         {/* Cake Form */}
         {showForm && (
           <div className="bg-white border border-orange-100 rounded-2xl p-5 md:p-7 shadow-sm mb-8">
+
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-bold">
                 {editingId ? "Edit Cake" : "Add New Cake"}
               </h2>
 
               <button
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
                 className="p-2 rounded-lg hover:bg-orange-50"
               >
                 <X size={21} />
@@ -183,6 +393,7 @@ function ManageCakes() {
                 </label>
 
                 <label className="flex flex-col items-center justify-center gap-3 border-2 border-dashed border-orange-200 rounded-2xl p-6 cursor-pointer hover:bg-orange-50 transition">
+
                   {form.image ? (
                     <img
                       src={form.image}
@@ -205,6 +416,9 @@ function ManageCakes() {
                     className="hidden"
                   />
                 </label>
+                <p className="text-xs text-gray-400 mt-2">
+                  Maximum image size: 5 MB
+                </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -231,7 +445,8 @@ function ManageCakes() {
                   </label>
                   <input
                     required
-                    min="1"
+                    min="0"
+                    step="0.01"
                     type="number"
                     placeholder="Enter price"
                     value={form.price}
@@ -301,17 +516,23 @@ function ManageCakes() {
               <div className="flex flex-col sm:flex-row gap-3 justify-end">
                 <button
                   type="button"
-                  onClick={() => setShowForm(false)}
-                  className="px-6 py-3 rounded-xl border border-orange-200 hover:bg-orange-50 font-semibold"
+                  onClick={closeForm}
+                  disabled={saving}
+                  className="px-6 py-3 rounded-xl border border-orange-200 hover:bg-orange-50 font-semibold disabled:opacity-50"
                 >
                   Cancel
                 </button>
 
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-xl bg-[#8b4b2b] hover:bg-[#713b22] text-white font-semibold"
+                  disabled={saving}
+                  className="px-6 py-3 rounded-xl bg-[#8b4b2b] hover:bg-[#713b22] text-white font-semibold disabled:opacity-60"
                 >
-                  {editingId ? "Update Cake" : "Save Cake"}
+                  {saving
+                    ? "Saving..."
+                    : editingId
+                      ? "Update Cake"
+                      : "Save Cake"}
                 </button>
               </div>
 
@@ -320,8 +541,13 @@ function ManageCakes() {
         )}
 
         {/* Cake Cards */}
-        {filteredCakes.length > 0 ? (
+        {loading ? (
+          <div className="bg-white rounded-2xl p-12 text-center text-gray-500">
+            Loading your cakes...
+          </div>
+        ) : filteredCakes.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+
             {filteredCakes.map((cake) => (
               <div
                 key={cake.id}
@@ -340,6 +566,7 @@ function ManageCakes() {
                 )}
 
                 <div className="p-5">
+
                   <div className="flex justify-between items-start gap-2">
                     <h3 className="font-bold text-lg">
                       {cake.name}
@@ -358,11 +585,13 @@ function ManageCakes() {
                       {cake.category}
                     </span>
 
-                    <span className={`text-xs px-3 py-1 rounded-full ${
-                      cake.available
-                        ? "bg-green-50 text-green-700"
-                        : "bg-red-50 text-red-600"
-                    }`}>
+                    <span
+                      className={`text-xs px-3 py-1 rounded-full ${
+                        cake.available
+                          ? "bg-green-50 text-green-700"
+                          : "bg-red-50 text-red-600"
+                      }`}
+                    >
                       {cake.available ? "Available" : "Unavailable"}
                     </span>
                   </div>
@@ -377,19 +606,22 @@ function ManageCakes() {
                     </button>
 
                     <button
-                      onClick={() => handleDelete(cake.id)}
+                      onClick={() => handleDelete(cake)}
                       className="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold text-sm"
                     >
                       <Trash2 size={15} />
                       Delete
                     </button>
                   </div>
+
                 </div>
               </div>
             ))}
+
           </div>
         ) : (
           <div className="bg-white border border-orange-100 rounded-2xl p-10 md:p-16 text-center">
+
             <div className="w-20 h-20 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-5">
               <Cake size={38} className="text-[#c58b68]" />
             </div>
@@ -413,11 +645,12 @@ function ManageCakes() {
                 Add Your First Cake
               </button>
             )}
+
           </div>
         )}
 
         <p className="text-xs text-gray-400 text-center mt-8">
-          CakeTown Admin · Cake data is temporary until database integration
+          CakeTown Admin · Cakes are saved in Supabase
         </p>
 
       </main>

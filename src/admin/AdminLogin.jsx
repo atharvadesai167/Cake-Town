@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { supabase } from "../supabaseClient";
 
 function AdminLogin() {
   const navigate = useNavigate();
@@ -10,13 +11,33 @@ function AdminLogin() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
 
-    // Temporary frontend navigation.
-    // Secure authentication will be added with Supabase.
-    navigate("/admin/dashboard");
+    setError("");
+    setLoading(true);
+
+    try {
+      const { error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+
+      if (loginError) {
+        setError(loginError.message);
+        return;
+      }
+
+      navigate("/admin/dashboard", { replace: true });
+    } catch (err) {
+      setError("Something went wrong. Please try again.");
+      console.error("Login error:", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -53,6 +74,7 @@ function AdminLogin() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-3 py-3 outline-none bg-transparent text-gray-800"
+                autoComplete="username"
                 required
               />
             </div>
@@ -72,6 +94,7 @@ function AdminLogin() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-3 py-3 outline-none bg-transparent text-gray-800"
+                autoComplete="current-password"
                 required
               />
 
@@ -87,14 +110,17 @@ function AdminLogin() {
           </div>
 
           {error && (
-            <p className="text-red-500 text-sm">{error}</p>
+            <p className="text-red-500 text-sm">
+              {error}
+            </p>
           )}
 
           <button
             type="submit"
-            className="w-full bg-[#8b4b2b] hover:bg-[#713b22] text-white font-semibold py-3.5 rounded-xl transition"
+            disabled={loading}
+            className="w-full bg-[#8b4b2b] hover:bg-[#713b22] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl transition"
           >
-            Log In
+            {loading ? "Logging in..." : "Log In"}
           </button>
 
         </form>
