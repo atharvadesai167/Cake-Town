@@ -1,25 +1,25 @@
+
 import Navbar from "../components/Navbar";
 import Hero from "../components/Hero";
 import About from "../components/About";
 import Testimonials from "../components/Testimonials";
 
 export default function Home() {
-   return (
-      <>
-         <Navbar />
+    return (
+        <>
+            <Navbar />
 
-         <div id="Home" className="mt-2">
-            <Hero />
-         </div>
+            <section id="Home" className="mt-2 scroll-mt-20">
+                <Hero />
+            </section>
 
-         <div id="About">
-            <About />
-         </div>
+            <section id="About" className="scroll-mt-20">
+                <About />
+            </section>
 
-         <div id="Testimonials">
-            <Testimonials />
-         </div>
-
-      </>
-   );
+            <section id="Testimonials" className="scroll-mt-20">
+                <Testimonials />
+            </section>
+        </>
+    );
 }

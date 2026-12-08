@@ -4,11 +4,11 @@ export default function About() {
     return (
         <section
             id="About"
-            className="py-20 px-4 sm:px-6 lg:px-8 bg-white"
+            className="w-full py-14 sm:py-16 md:py-20 px-4 sm:px-6 lg:px-8 bg-white overflow-hidden"
         >
             <div className="max-w-7xl mx-auto">
 
-                <div className="grid md:grid-cols-2 gap-12 items-center">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-12 items-center">
 
                     {/* Image Section */}
                     <motion.div
@@ -16,12 +16,13 @@ export default function About() {
                         whileInView={{ opacity: 1, x: 0 }}
                         transition={{ duration: 0.8 }}
                         viewport={{ once: true }}
-                        className="flex justify-center"
+                        className="w-full flex justify-center"
                     >
                         <img
                             src="/cake7.jpg"
                             alt="About CakeTown"
-                            className="w-full max-w-md rounded-3xl shadow-xl"
+                            loading="lazy"
+                            className="w-full max-w-sm sm:max-w-md rounded-2xl sm:rounded-3xl shadow-xl object-cover"
                         />
                     </motion.div>
 
@@ -31,19 +32,20 @@ export default function About() {
                         whileInView={{ opacity: 1, x: 0 }}
                         transition={{ duration: 0.8 }}
                         viewport={{ once: true }}
+                        className="w-full text-center md:text-left"
                     >
-                        <span className="text-orange-600 font-semibold uppercase tracking-wider">
+                        <span className="text-orange-600 font-semibold uppercase tracking-wider text-sm sm:text-base">
                             About Us
                         </span>
 
-                        <h2 className="mt-4 text-4xl md:text-5xl font-bold text-gray-900">
+                        <h2 className="mt-4 text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 leading-tight">
                             Baking Happiness,
                             <span className="text-orange-600">
                                 {" "}One Cake At A Time
                             </span>
                         </h2>
 
-                        <p className="mt-6 text-lg text-gray-700 leading-relaxed">
+                        <p className="mt-5 sm:mt-6 text-base sm:text-lg text-gray-700 leading-relaxed">
                             At CakeTown, every cake is crafted with passion,
                             creativity, and attention to detail. We believe that
                             every celebration deserves something special, and our
@@ -51,7 +53,7 @@ export default function About() {
                             creations that leave lasting memories.
                         </p>
 
-                        <p className="mt-4 text-lg text-gray-700 leading-relaxed">
+                        <p className="mt-4 text-base sm:text-lg text-gray-700 leading-relaxed">
                             From birthdays and anniversaries to weddings and
                             special occasions, our cakes are designed not only
                             to look stunning but also to taste unforgettable.
@@ -59,31 +61,32 @@ export default function About() {
                             craftsmanship, and customer satisfaction.
                         </p>
 
-                        <div className="mt-8 grid grid-cols-3 gap-6">
+                        {/* Statistics */}
+                        <div className="mt-8 grid grid-cols-3 gap-3 sm:gap-6">
 
                             <div>
-                                <h3 className="text-3xl font-bold text-orange-600">
+                                <h3 className="text-2xl sm:text-3xl font-bold text-orange-600">
                                     800+
                                 </h3>
-                                <p className="text-gray-600">
+                                <p className="mt-1 text-xs sm:text-sm md:text-base text-gray-600">
                                     Cakes Created
                                 </p>
                             </div>
 
                             <div>
-                                <h3 className="text-3xl font-bold text-orange-600">
+                                <h3 className="text-2xl sm:text-3xl font-bold text-orange-600">
                                     500+
                                 </h3>
-                                <p className="text-gray-600">
+                                <p className="mt-1 text-xs sm:text-sm md:text-base text-gray-600">
                                     Happy Clients
                                 </p>
                             </div>
 
                             <div>
-                                <h3 className="text-3xl font-bold text-orange-600">
+                                <h3 className="text-2xl sm:text-3xl font-bold text-orange-600">
                                     5★
                                 </h3>
-                                <p className="text-gray-600">
+                                <p className="mt-1 text-xs sm:text-sm md:text-base text-gray-600">
                                     Satisfaction
                                 </p>
                             </div>

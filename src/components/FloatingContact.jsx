@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 
 export default function FloatingContact() {
     return (
-        <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 items-end">
+        <div className="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-50 flex flex-col gap-3 items-end max-w-[calc(100vw-1.5rem)]">
 
             {/* Popup Animation Wrapper */}
             <motion.div
@@ -20,13 +20,19 @@ export default function FloatingContact() {
                 {/* Main Button */}
                 <motion.a
                     href="tel:78880 42515"
+                    aria-label="Call CakeTown"
                     animate={{
-                        scale: [1, 1.08, 1],
+                        scale: [1, 1.05, 1],
                     }}
-                    className="bg-orange-600 text-white px-4 py-2 rounded-full shadow-lg flex items-center gap-2 hover:bg-orange-700 transition"
+                    transition={{
+                        duration: 2,
+                        repeat: Infinity,
+                        ease: "easeInOut",
+                    }}
+                    className="bg-orange-600 text-white px-3 sm:px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 hover:bg-orange-700 transition text-sm sm:text-base whitespace-nowrap"
                 >
-                    <MdOutlinePhoneEnabled />
                     Contact Us
+                    <MdOutlinePhoneEnabled size={19} />
                 </motion.a>
 
                 {/* Socials and Admin Lock */}
@@ -36,22 +42,22 @@ export default function FloatingContact() {
                     <a
                         href="https://instagram.com/the_cake_town_/"
                         target="_blank"
-                        rel="noreferrer"
-                        aria-label="Instagram"
+                        rel="noopener noreferrer"
+                        aria-label="Visit CakeTown on Instagram"
                         className="bg-white shadow-md p-3 rounded-full hover:scale-110 transition"
                     >
-                        <FaInstagram size={16} className="text-pink-500" />
+                        <FaInstagram size={17} className="text-pink-500" />
                     </a>
 
                     {/* Facebook */}
                     <a
                         href="https://facebook.com/share/1c4ZPwFWto/"
                         target="_blank"
-                        rel="noreferrer"
-                        aria-label="Facebook"
+                        rel="noopener noreferrer"
+                        aria-label="Visit CakeTown on Facebook"
                         className="bg-white shadow-md p-3 rounded-full hover:scale-110 transition"
                     >
-                        <FaFacebook size={16} className="text-blue-600" />
+                        <FaFacebook size={17} className="text-blue-600" />
                     </a>
 
                     {/* Admin Security Lock */}
@@ -62,7 +68,7 @@ export default function FloatingContact() {
                         className="bg-white shadow-md p-3 rounded-full hover:scale-110 transition"
                     >
                         <LockKeyhole
-                            size={16}
+                            size={17}
                             strokeWidth={2}
                             className="text-[#8b4b2b]"
                         />
