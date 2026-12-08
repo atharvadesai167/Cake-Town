@@ -103,7 +103,7 @@ export default function Testimonials() {
                         whileInView={{ opacity: 1, x: 0 }}
                         transition={{ duration: 0.8 }}
                         viewport={{ once: true }}
-                        className="relative w-full min-h-[340px] sm:min-h-[320px] md:min-h-[350px]"
+                        className="relative w-full min-h-85 sm:min-h-80 md:min-h-87.5"
                     >
                         {testimonials.map((testimonial, index) => (
                             <motion.div
