@@ -157,12 +157,9 @@ function AdminLogin() {
                 {/* FOOTER */}
                 <div className="mt-7 pt-5 border-t border-orange-100 text-center">
                     <p className="text-xs sm:text-sm text-gray-500">
-                        Private access · Authorized Owner only
+                        CakeTown Access only.
                     </p>
 
-                    <p className="text-xs text-gray-400 mt-2">
-                        CakeTown Admin Panel
-                    </p>
                 </div>
 
             </div>

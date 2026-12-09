@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
     LayoutDashboard,
@@ -11,8 +11,11 @@ import {
     X,
     Moon,
     Sun,
-    IndianRupee,
     ArrowUpRight,
+    CheckCircle2,
+    EyeOff,
+    Tags,
+    RefreshCw,
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
 
@@ -40,6 +43,12 @@ function AdminDashboard() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
 
+    // Real cake data from Supabase
+    const [cakes, setCakes] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [realtimeConnected, setRealtimeConnected] = useState(false);
+
     const theme = darkMode
         ? {
             page: "bg-[#171717] text-white",
@@ -64,52 +73,133 @@ function AdminDashboard() {
         { name: "Orders", icon: ShoppingBag, path: "/admin/orders" },
     ];
 
-    // Demo statistics - real data will be connected later
+    // Fetch real cakes from Supabase
+    const loadCakes = useCallback(async (showLoader = true) => {
+        if (showLoader) {
+            setLoading(true);
+        }
+
+        setError("");
+
+        try {
+            const { data, error: fetchError } = await supabase
+                .from("cakes")
+                .select("id, name, category, available, created_at")
+                .order("created_at", { ascending: false });
+
+            if (fetchError) {
+                throw fetchError;
+            }
+
+            setCakes(data || []);
+        } catch (err) {
+            console.error("Dashboard cake loading error:", err);
+            setError(
+                "Unable to load cake information. Please check your connection and try again."
+            );
+        } finally {
+            if (showLoader) {
+                setLoading(false);
+            }
+        }
+    }, []);
+
+    // Initial load and Supabase real-time subscription
+    useEffect(() => {
+        loadCakes();
+
+        const channel = supabase
+            .channel("admin-dashboard-cakes")
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    schema: "public",
+                    table: "cakes",
+                },
+                () => {
+                    loadCakes(false);
+                }
+            )
+            .subscribe((status) => {
+                if (status === "SUBSCRIBED") {
+                    setRealtimeConnected(true);
+                }
+
+                if (
+                    status === "CHANNEL_ERROR" ||
+                    status === "TIMED_OUT" ||
+                    status === "CLOSED"
+                ) {
+                    setRealtimeConnected(false);
+                }
+            });
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [loadCakes]);
+
+    // Calculate statistics from actual database records
+    const totalCakes = cakes.length;
+
+    const availableCakes = cakes.filter(
+        (cake) => cake.available === true
+    ).length;
+
+    const unavailableCakes = cakes.filter(
+        (cake) => cake.available === false
+    ).length;
+
+    const totalCategories = new Set(
+        cakes
+            .map((cake) => cake.category?.trim())
+            .filter(Boolean)
+            .map((category) => category.toLowerCase())
+    ).size;
+
     const stats = [
         {
             title: "Total Cakes",
-            value: "24",
+            value: totalCakes,
             icon: Cake,
-            change: "Your cake collection",
+            change: "Total cakes in your collection",
         },
         {
-            title: "Total Orders",
-            value: "18",
-            icon: ShoppingBag,
-            change: "Sample dashboard data",
+            title: "Available Cakes",
+            value: availableCakes,
+            icon: CheckCircle2,
+            change: "Currently available for customers",
         },
         {
-            title: "Revenue",
-            value: "₹12,500",
-            icon: IndianRupee,
-            change: "Placeholder amount",
+            title: "Unavailable Cakes",
+            value: unavailableCakes,
+            icon: EyeOff,
+            change: "Currently unavailable",
+        },
+        {
+            title: "Categories",
+            value: totalCategories,
+            icon: Tags,
+            change: "Different cake categories",
         },
     ];
 
-    // Demo recent orders
-    const recentOrders = [
-        {
-            id: "#CT001",
-            customer: "Priya Sharma",
-            cake: "Chocolate Truffle",
-            amount: "₹850",
-            status: "Completed",
-        },
-        {
-            id: "#CT002",
-            customer: "Rahul Patil",
-            cake: "Red Velvet Cake",
-            amount: "₹1,200",
-            status: "Pending",
-        },
-        {
-            id: "#CT003",
-            customer: "Sneha Desai",
-            cake: "Butterscotch Cake",
-            amount: "₹950",
-            status: "Processing",
-        },
-    ];
+    const formatDate = (date) => {
+        if (!date) return "Date unavailable";
+
+        const parsedDate = new Date(date);
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return "Date unavailable";
+        }
+
+        return parsedDate.toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+        });
+    };
 
     const goTo = (path) => {
         navigate(path);
@@ -289,8 +379,58 @@ function AdminDashboard() {
                         Add New Cake
                     </button>
 
+                    {/* LIVE STATUS AND REFRESH */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                        <div className="flex items-center gap-2">
+                            <span
+                                className={`size-2.5 rounded-full ${
+                                    realtimeConnected
+                                        ? "bg-green-500"
+                                        : "bg-orange-400"
+                                }`}
+                            />
+
+                            <span className={`text-xs sm:text-sm ${theme.muted}`}>
+                                {realtimeConnected
+                                    ? "Live updates connected"
+                                    : "Connecting to live updates..."}
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => loadCakes()}
+                            disabled={loading}
+                            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${theme.hover} disabled:opacity-50`}
+                        >
+                            <RefreshCw
+                                size={16}
+                                className={loading ? "animate-spin" : ""}
+                            />
+                            Refresh
+                        </button>
+                    </div>
+
+                    {/* ERROR MESSAGE */}
+                    {error && (
+                        <div
+                            role="alert"
+                            className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                        >
+                            <p>{error}</p>
+
+                            <button
+                                type="button"
+                                onClick={() => loadCakes()}
+                                className="mt-2 font-semibold underline"
+                            >
+                                Try again
+                            </button>
+                        </div>
+                    )}
+
                     {/* STATISTICS */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 mb-7 sm:mb-8">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5 mb-7 sm:mb-8">
 
                         {stats.map((stat) => {
                             const Icon = stat.icon;
@@ -302,10 +442,16 @@ function AdminDashboard() {
                                 >
                                     <div className="flex items-center justify-between mb-4">
                                         <div className="w-11 h-11 rounded-xl bg-orange-100 flex items-center justify-center">
-                                            <Icon size={22} className="text-[#a45b36]" />
+                                            <Icon
+                                                size={22}
+                                                className="text-[#a45b36]"
+                                            />
                                         </div>
 
-                                        <ArrowUpRight size={18} className={theme.muted} />
+                                        <ArrowUpRight
+                                            size={18}
+                                            className={theme.muted}
+                                        />
                                     </div>
 
                                     <p className={`text-sm ${theme.muted}`}>
@@ -313,7 +459,9 @@ function AdminDashboard() {
                                     </p>
 
                                     <h3 className="text-2xl font-bold mt-1">
-                                        {stat.value}
+                                        {loading && cakes.length === 0
+                                            ? "..."
+                                            : stat.value}
                                     </h3>
 
                                     <p className={`text-xs mt-2 ${theme.muted}`}>
@@ -325,74 +473,132 @@ function AdminDashboard() {
 
                     </div>
 
-                    {/* RECENT ORDERS */}
+                    {/* RECENT CAKES */}
                     <div className={`${theme.card} border rounded-2xl p-4 sm:p-6`}>
 
-                        <div className="flex items-center justify-between gap-3 mb-5">
-                            <h3 className="text-base sm:text-lg font-bold">
-                                Recent Orders
-                            </h3>
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                            <div>
+                                <h3 className="text-base sm:text-lg font-bold">
+                                    Recently Added Cakes
+                                </h3>
+
+                                <p className={`text-xs mt-1 ${theme.muted}`}>
+                                    Latest cakes saved in your database
+                                </p>
+                            </div>
 
                             <button
                                 type="button"
-                                onClick={() => goTo("/admin/orders")}
+                                onClick={() => goTo("/admin/cakes")}
                                 className="text-sm text-[#b56a43] font-semibold whitespace-nowrap"
                             >
-                                View All
+                                Manage Cakes
                             </button>
                         </div>
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm text-left min-w-150">
+                        {loading && cakes.length === 0 ? (
+                            <div className={`py-10 text-center text-sm ${theme.muted}`}>
+                                Loading your cakes...
+                            </div>
+                        ) : cakes.length === 0 ? (
+                            <div className={`py-10 text-center ${theme.muted}`}>
+                                <Cake size={32} className="mx-auto mb-3 opacity-50" />
 
-                                <thead>
-                                    <tr className={`border-b ${theme.border} ${theme.muted}`}>
-                                        <th className="py-3 pr-4">Order ID</th>
-                                        <th className="py-3 pr-4">Customer</th>
-                                        <th className="py-3 pr-4">Cake</th>
-                                        <th className="py-3 pr-4">Amount</th>
-                                        <th className="py-3">Status</th>
-                                    </tr>
-                                </thead>
+                                <p className="font-medium">
+                                    No cakes found yet.
+                                </p>
 
-                                <tbody>
-                                    {recentOrders.map((order) => (
-                                        <tr
-                                            key={order.id}
-                                            className={`border-b ${theme.border}`}
-                                        >
-                                            <td className="py-4 pr-4 font-semibold">
-                                                {order.id}
-                                            </td>
+                                <p className="text-sm mt-1">
+                                    Add your first cake to see it here.
+                                </p>
 
-                                            <td className="py-4 pr-4">
-                                                {order.customer}
-                                            </td>
+                                <button
+                                    type="button"
+                                    onClick={() => goTo("/admin/cakes")}
+                                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#8b4b2b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#713b22]"
+                                >
+                                    <Plus size={16} />
+                                    Add Your First Cake
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm text-left min-w-150">
 
-                                            <td className="py-4 pr-4">
-                                                {order.cake}
-                                            </td>
-
-                                            <td className="py-4 pr-4">
-                                                {order.amount}
-                                            </td>
-
-                                            <td className="py-4">
-                                                <OrangeCircleFillButton>
-                                                    {order.status}
-                                                </OrangeCircleFillButton>
-                                            </td>
+                                    <thead>
+                                        <tr className={`border-b ${theme.border} ${theme.muted}`}>
+                                            <th className="py-3 pr-4">Cake Name</th>
+                                            <th className="py-3 pr-4">Category</th>
+                                            <th className="py-3 pr-4">Date Added</th>
+                                            <th className="py-3">Availability</th>
                                         </tr>
-                                    ))}
-                                </tbody>
+                                    </thead>
 
-                            </table>
+                                    <tbody>
+                                        {cakes.slice(0, 5).map((cake) => (
+                                            <tr
+                                                key={cake.id}
+                                                className={`border-b ${theme.border}`}
+                                            >
+                                                <td className="py-4 pr-4 font-semibold">
+                                                    {cake.name}
+                                                </td>
+
+                                                <td className={`py-4 pr-4 ${theme.muted}`}>
+                                                    {cake.category || "Uncategorized"}
+                                                </td>
+
+                                                <td className={`py-4 pr-4 ${theme.muted}`}>
+                                                    {formatDate(cake.created_at)}
+                                                </td>
+
+                                                <td className="py-4">
+                                                    <OrangeCircleFillButton>
+                                                        {cake.available
+                                                            ? "Available"
+                                                            : "Unavailable"}
+                                                    </OrangeCircleFillButton>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+
+                                </table>
+                            </div>
+                        )}
+
+                    </div>
+
+                    {/* ORDERS NOTICE */}
+                    <div className={`${theme.card} border rounded-2xl p-4 sm:p-6 mt-5`}>
+                        <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 shrink-0 rounded-xl bg-orange-100 flex items-center justify-center">
+                                <ShoppingBag
+                                    size={20}
+                                    className="text-[#a45b36]"
+                                />
+                            </div>
+
+                            <div>
+                                <h3 className="font-bold">
+                                    Order statistics
+                                </h3>
+
+                                <p className={`text-sm mt-1 ${theme.muted}`}>
+                                    Order totals and revenue will appear here once
+                                    customer orders are stored in your Supabase
+                                    database. No sample figures are being displayed.
+                                </p>
+
+                                <button
+                                    type="button"
+                                    onClick={() => goTo("/admin/orders")}
+                                    className="mt-3 text-sm text-[#b56a43] font-semibold"
+                                >
+                                    Open Orders
+                                </button>
+                            </div>
                         </div>
-
-                        <p className={`text-xs mt-4 ${theme.muted}`}>
-                            Demo information only. Real order data will be connected later.
-                        </p>
-
                     </div>
 
                 </div>
