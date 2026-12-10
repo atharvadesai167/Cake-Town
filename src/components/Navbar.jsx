@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { MenuIcon } from "lucide-react";
 import { RxCross2 } from "react-icons/rx";
@@ -29,27 +30,18 @@ export default function Navbar() {
 
                 <div className="flex justify-between items-center gap-2 sm:gap-6 h-14 sm:h-16 md:h-20">
 
-                    {/* LOGO */}
+                    {/* NEW CAKETOWN LOGO */}
                     <Link
                         to="/"
                         onClick={closeMobileMenu}
-                        className="flex items-center gap-1 shrink-0"
+                        className="flex items-center shrink-0"
                         aria-label="CakeTown Home"
                     >
                         <img
                             src="/cakelogo.png"
-                            alt="CakeTown logo"
-                            className="h-9 w-9 sm:h-12 sm:w-12 md:h-16 md:w-16 object-contain"
+                            alt="CakeTown"
+                            className="h-14 w-14 sm:h-16 sm:w-16 md:h-20 md:w-20 object-contain"
                         />
-
-                        <span className="whitespace-nowrap">
-                            <span className="font-medium text-xl sm:text-2xl md:text-3xl">
-                                Cake
-                            </span>
-                            <span className="text-orange-600 font-bold text-xl sm:text-2xl md:text-3xl">
-                                Town
-                            </span>
-                        </span>
                     </Link>
 
                     {/* DESKTOP NAVIGATION */}
@@ -86,7 +78,11 @@ export default function Navbar() {
                         type="button"
                         className="md:hidden shrink-0 p-2 text-gray-700 rounded-md hover:bg-orange-50 focus:outline-none focus:ring-2 focus:ring-orange-400"
                         onClick={() => setMobileMenuIsOpen((prev) => !prev)}
-                        aria-label={mobileMenuIsOpen ? "Close navigation menu" : "Open navigation menu"}
+                        aria-label={
+                            mobileMenuIsOpen
+                                ? "Close navigation menu"
+                                : "Open navigation menu"
+                        }
                         aria-expanded={mobileMenuIsOpen}
                         aria-controls="mobile-navigation"
                     >
